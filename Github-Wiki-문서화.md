@@ -35,7 +35,7 @@ git clone https://github.com/MeetYourBook/meet-your-book.wiki.git
 `![[images.png]]` 라는 형식은 Github wiki에서 인식을 못하기 때문에 앞에 !가 없어야 합니다. 이미지도 자유롭게 업로드하기 위해서 조금만 더 설정을 해줍시다.
 
 
-![](images/스크린샷%202024-08-06%20오전%2012.10.29.png)
+
 
 `cmd + ,` 를 누르고 옵시디언 설정창에 들어가서 위 사진처럼 옵션을 수정해줍시다.
 
