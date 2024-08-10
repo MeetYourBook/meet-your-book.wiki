@@ -1,12 +1,40 @@
-# 검색 기능 구현
-### Specification
+# Specification
 - `org.springframework.data.jpa.domain.Specification` 을 사용해 제목, 저자, 출판사 검색 기능을 구현
 
-### 코드 개선
-#### 1. 가독성 개선
-- `Specification`을 add, or 하는 부분 때문에 코드가 길어지고, `null` 처리 코드에 의해 가독성이 떨어짐
-- `SpecBuilder` 클래스를 정의해 null 체크를 builder 에서 처리하도록 변경
-#### 2. 특정 도서관에 존재하는 책 검색 오류 수정
+# 코드 개선
+## 1. 가독성 개선
+- `Specification`은 specification 객체를 만들 때 가독성이 떨어지는 단점이 존재한다. 
+- add, or 하는 부분 때문에 코드가 길어지고, `null` 처리 코드에 의해 가독성이 떨어짐
+- 초기 `where` 문을 `null`로 초기화하는 부분도 문제
+```java
+Specifications<Check> specs = Specifications.where(null);
+
+if (searchRequest.hasTeamCd())
+    specs = specs.and(CheckSpecs.teamCd(searchRequest.getTeamCd()));
+
+if (searchRequest.hasPlanDate())
+    specs = specs.and(CheckSpecs.planDate(searchRequest.getPlanDate()));
+
+List<Check> checks = checkRepository.findAll(specs);
+
+// 출처: 최범균님 블로그 (https://javacan.tistory.com/entry/Simple-Spec-Builder-for-Spring-Data-Specification-Composition)
+```
+- `SpecBuilder` 클래스를 정의해 null 체크를 builder에서 처리하도록 변경
+- 아래와 같이 메서드 체이닝 방식으로 `Specification`을 생성할 수 있게 됨
+```java
+private Specification<Book> createBookSpec(BookSearchRequest request) {  
+    return SpecBuilder.builder(Book.class)  
+        .ifNotNullOr(request.title(), BookSpecs::titleContains)  
+        .ifNotNullOr(request.author(), BookSpecs::authorContains)  
+        .ifNotNullOr(request.publisher(), BookSpecs::publisherContains)  
+        .ifNotNullAnd(request.libraries(), BookSpecs::inLibraries)  
+        .toSpec();  
+}
+```
+
+<br>
+
+## 2. 특정 도서관에 존재하는 책 검색 오류 수정
 - `libraries=1, 2, 3`과 같이 도서관 ID로 특정 도서관에 존재하는 책 검색이 가능 (or 조건)
 - 도서관 1과 2에 존재하는 책을 검색할 때 `libraries=1`처럼 검색하면 연관된 도서관이 `libraryId=1`인 도서관만 조회되는 문제가 발생
 - 기존 코드는 다음과 같다.
@@ -83,7 +111,8 @@
 	            bl2_0.library_id IN (?)
 	    )
 	```
-#### 3. N+1 문제 해결
+<br>
+## 3. N+1 문제 해결
 - 책 검색 시 연관된 도서관 정보가 필수로 필요
 - 관계 테이블 조인을 위한 쿼리와 Library 테이블 join을 위한 쿼리가 추가로 발생
 - 아래와 같이 `@EntityGraph`를 추가해 N+1 문제 해결
