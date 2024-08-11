@@ -107,5 +107,199 @@ dependencies {
 개인적으로 우선 하나의 모듈을 만들다가 중복되는 코드나 의존성이 생기면 그때 모듈을 나눠도 좋다고 느꼈습니다.
 
 
-### plugin convention
+### build 설정 권장사항
 
+Gradle 공식 문서를 확인해보면 멀티 모듈에 대한 권장 사항이 있습니다. 하나씩 확인 해봅시다.
+
+Gradle의 공식 문서에 따르면 `subproejects{}` 혹은 `allprojects{}`같은 cross-project configuration을 이용해서 build logic을 공유하는걸 지양하고 있습니다. 왜냐하면 유지 보수 및 유연성의 저하같은 이유들이 있는데 다음 예시를 봅시다.
+
+```
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '2.7.0' apply false
+    id 'io.spring.dependency-management' version '1.0.11.RELEASE' apply false
+}
+
+subprojects {
+    apply plugin: 'java'
+    apply plugin: 'org.springframework.boot'
+    apply plugin: 'io.spring.dependency-management'
+
+    group = 'com.example'
+    version = '0.0.1-SNAPSHOT'
+
+    repositories {
+        mavenCentral()
+    }
+
+    dependencies {
+        implementation 'org.springframework.boot:spring-boot-starter'
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    }
+
+    test {
+        useJUnitPlatform()
+    }
+}
+```
+
+다음과 같은 build.gradle을 root 디렉토리에 만들었다고 합시다. 이러면 java, boot, dependency-management같은 플러그인이 모두 subproject에 적용이 됩니다. 
+
+그런데 만약 나의 subproject중에 boot를 적용시킬 필요가 없다면 어떻게 해야할까요? 멀티 모듈을 사용한다고 가정할 때 core, api, common 3개의 모듈이 있고 api에만 boot plugin이 필요할 수 있습니다. 이런 경우에 필요하지도 않은 plugin을 사용하게 될 수 있고 물론 plugin 사용을 disable할 수 있지만 해당 모듈의 build.gradle 설정을 변경해줘야 합니다.
+
+이런 상황에서 Gradle은 convetion-plugins을 사용하길 권장합니다. 그래서 공식문서를 따라서 우리의 프로젝트에도 한 번 적용해봅시다. 
+
+```
+├── buildSrc
+│   ├── src
+│   │   └──main
+│   │      └──groovy
+│   │         └──com.meetyourbook.java-conventions.gradle  
+│   └── build.gradle
+├── core
+│   ├── src
+│   │   └──...
+│   └── build.gradle    
+├── crawler
+│   ├── src
+│   │   └──...
+│   └── build.gradle    
+└── settings.gradle
+```
+
+
+다음과 같이 프로젝트 구조를 수정해줍시다. 루트 디렉토리의 settings.gradle에는 루트 프로젝트의 이름과 이에 속하는 프로젝트들을 명시해 줘야 합니다. 아래와 같이 설정합시다.
+
+```
+rootProject.name = 'ebook-search'  
+include 'ebook-core'  
+include 'ebook-crawler'
+```
+
+convention-plugins는 내가 직접 커스텀한 plugin을 적용하는 과정이기 때문에 다음과 같은 build.gradle 파일을 buildSrc에 추가해줍시다. groovy-gradle-plugin은 Gradle 플러그인을 Groovy로 작성할 수 있게 해줍니다. 이를 통해 커스텀 Gradle 플러그인을 개발할 수 있습니다. 그리고 plugin 저장소는 `gradlePluginPortal()` 로 지정해줍시다.
+
+```
+plugins {  
+    id 'groovy-gradle-plugin'  
+}  
+  
+repositories {  
+    gradlePluginPortal()  
+}  
+  
+dependencies {  
+    implementation 'org.springframework.boot:spring-boot-gradle-plugin:3.3.1'  
+    implementation 'io.spring.gradle:dependency-management-plugin:1.1.5'  
+    implementation 'org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:4.4.1.3373'  
+}
+```
+
+
+그리고 아래의 java-common-conventions 파일은 우리가 crawler와 core에서 공통적으로 사용할 플러그인입니다.
+
+```
+plugins {  
+    id 'java'  
+    id 'org.springframework.boot'  
+    id 'io.spring.dependency-management'  
+    id 'org.sonarqube'  
+    id 'jacoco'  
+}  
+  
+group = 'com.meetyourbook'  
+version = '1.0-SNAPSHOT'  
+  
+java {  
+    toolchain {  
+        languageVersion = JavaLanguageVersion.of(21)  
+    }  
+}  
+  
+sonar {  
+    properties {  
+        property "sonar.projectKey", "MeetYourBook_meet-your-book"  
+        property "sonar.organization", "meetyourbook"  
+        property "sonar.host.url", "https://sonarcloud.io"  
+        property "sonar.coverage.jacoco.xmlReportPaths", "${buildDir}/reports/jacoco/test/jacocoTestReport.xml"  
+        property "sonar.coverage.exclusions", [  
+                "**/dto/**",  
+                "**/entity/**",  
+                "**/config/**",  
+                "**/exception/**",  
+                "**/EbookCrawlerApplication.class"  
+        ]  
+    }  
+}  
+  
+jacoco {  
+    toolVersion = "0.8.11"  
+}  
+  
+jacocoTestReport {  
+    reports {  
+        xml.required = true  
+        csv.required = false  
+        html.required = true  
+    }  
+    afterEvaluate {  
+        classDirectories.setFrom(files(classDirectories.files.collect {  
+            fileTree(dir: it, exclude: [  
+                    "**/dto/**",  
+                    "**/entity/**",  
+                    "**/config/**",  
+                    "**/exception/**",  
+                    "**/EbookCrawlerApplication.class"  
+            ])  
+        }))  
+    }  
+}  
+  
+jacocoTestCoverageVerification {  
+    violationRules {  
+        rule {  
+            element = 'CLASS'  
+            excludes = [  
+                    'com.meetyourbook.dto.*',  
+                    'com.meetyourbook.entity.*',  
+                    'com.meetyourbook.config.*',  
+                    'com.meetyourbook.exception.*',  
+                    'com.meetyourbook.EbookCrawlerApplication'  
+            ]  
+        }  
+    }  
+}  
+  
+repositories {  
+    mavenCentral()  
+}  
+  
+dependencies {  
+    implementation 'org.springframework.boot:spring-boot-starter-web'  
+    implementation 'org.springframework.boot:spring-boot-starter-validation'  
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'  
+  
+    compileOnly 'org.projectlombok:lombok'  
+    annotationProcessor 'org.projectlombok:lombok'  
+  
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'  
+}  
+  
+test {  
+    useJUnitPlatform()  
+    finalizedBy jacocoTestReport  
+}  
+  
+check.dependsOn jacocoTestCoverageVerification
+```
+
+이렇게 만든 plugin을 각각의 모듈에서 필요한 경우 build.gradle에 추가만 해주면 됩니다.
+
+```
+plugins {  
+    id 'groovy-gradle-plugin'  
+}
+```
+
+이전보다 build process를 관리하기 좋은 것 같고 필요한 task나 plugin이 있으면 convention-plugins를 만들고 build.gradle에 추가만 하면 되니 코드의 유연성도 좋아졌습니다.
+물론 cross-project configuration이 언제나 안좋은 것은 아닙니다. 절대적으로 모든 모듈에 적용되어야 할 사항(code 컨벤션 등등...)이 있으면 굳이 플러그인을 만들지 않고 subproejcts나 allproejcts를 사용하는 것이 더 좋습니다.
+subproject나 allprojects를 사용하면 설정하기 빠르고 쉽겠지만 나중에 모듈이 많이 늘어나게 된다면 위와 같이 플러그인을 직접 만들어서 build process를 세밀하게 제어하는게 더 좋은 방법인 것 같습니다. 
