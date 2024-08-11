@@ -235,39 +235,7 @@ jacoco {
     toolVersion = "0.8.11"  
 }  
   
-jacocoTestReport {  
-    reports {  
-        xml.required = true  
-        csv.required = false  
-        html.required = true  
-    }  
-    afterEvaluate {  
-        classDirectories.setFrom(files(classDirectories.files.collect {  
-            fileTree(dir: it, exclude: [  
-                    "**/dto/**",  
-                    "**/entity/**",  
-                    "**/config/**",  
-                    "**/exception/**",  
-                    "**/EbookCrawlerApplication.class"  
-            ])  
-        }))  
-    }  
-}  
-  
-jacocoTestCoverageVerification {  
-    violationRules {  
-        rule {  
-            element = 'CLASS'  
-            excludes = [  
-                    'com.meetyourbook.dto.*',  
-                    'com.meetyourbook.entity.*',  
-                    'com.meetyourbook.config.*',  
-                    'com.meetyourbook.exception.*',  
-                    'com.meetyourbook.EbookCrawlerApplication'  
-            ]  
-        }  
-    }  
-}  
+
   
 repositories {  
     mavenCentral()  
@@ -286,10 +254,8 @@ dependencies {
   
 test {  
     useJUnitPlatform()  
-    finalizedBy jacocoTestReport  
 }  
   
-check.dependsOn jacocoTestCoverageVerification
 ```
 
 이렇게 만든 plugin을 각각의 모듈에서 필요한 경우 build.gradle에 추가만 해주면 됩니다.
