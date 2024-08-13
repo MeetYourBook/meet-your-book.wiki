@@ -112,6 +112,7 @@ private Specification<Book> createBookSpec(BookSearchRequest request) {
 	    )
 	```
 <br>
+
 ## 3. N+1 문제 해결
 - 책 검색 시 연관된 도서관 정보가 필수로 필요
 - 관계 테이블 조인을 위한 쿼리와 Library 테이블 join을 위한 쿼리가 추가로 발생
