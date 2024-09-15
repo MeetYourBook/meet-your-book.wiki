@@ -14,7 +14,7 @@
 * [프론트 컨벤션](https://github.com/MeetYourBook/meet-your-book/wiki/%ED%94%84%EB%A1%A0%ED%8A%B8-%EC%BB%A8%EB%B2%A4%EC%85%98)
 * [테스트 전략](https://github.com/MeetYourBook/meet-your-book/wiki/%ED%85%8C%EC%8A%A4%ED%8A%B8-%EC%A0%84%EB%9E%B5)
 * [프론트 성능 리포트](https://github.com/MeetYourBook/meet-your-book/wiki/%ED%94%84%EB%A1%A0%ED%8A%B8-%EC%84%B1%EB%8A%A5-%EB%A6%AC%ED%8F%AC%ED%8A%B8)
-
+* [SEO 개선](https://github.com/MeetYourBook/meet-your-book/wiki/SEO-%EA%B0%9C%EC%84%A0)
 </details>
 
 <details>
